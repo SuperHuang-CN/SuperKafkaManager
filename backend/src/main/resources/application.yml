@@ -1,0 +1,19 @@
+server:
+  port: ${SERVER_PORT:4040}
+
+spring:
+  application:
+    name: super-kafka-manager
+  web:
+    resources:
+      add-mappings: true
+
+super:
+  config-path: ${SUPER_CONFIG_PATH:}
+
+awalon:
+  config-path: ${AWALON_CONFIG_PATH:}
+
+logging:
+  level:
+    org.apache.kafka: warn
