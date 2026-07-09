@@ -62,6 +62,35 @@ export type AuthStatus = {
   authenticated: boolean;
   setupRequired: boolean;
   username?: string | null;
+  user?: Account | null;
+  setupStatus?: SetupStatus | null;
+};
+
+export type SetupStatus = {
+  initialized: boolean;
+  storageConfigured?: boolean;
+  source?: 'ENV' | 'CONFIG_FILE' | 'UNCONFIGURED';
+  capabilities?: {
+    localProviders?: string[];
+    remoteProviders?: string[];
+  };
+  storage?: {
+    provider?: string;
+    local?: { path?: string };
+  };
+};
+
+export type Account = {
+  id: string;
+  username: string;
+  displayName: string;
+  locale: string;
+  role: 'SUPER_ADMIN' | 'USER';
+  enabled: boolean;
+  builtIn: boolean;
+  lockedUntil: string | null;
+  lastLoginAt: string | null;
+  createdAt: string;
 };
 
 export type TopicSummary = {

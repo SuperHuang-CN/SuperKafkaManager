@@ -3,7 +3,7 @@ import LanguageDetector from 'i18next-browser-languagedetector';
 import { initReactI18next } from 'react-i18next';
 import enUS from './resources/en-US';
 import zhCN from './resources/zh-CN';
-import { normalizeLanguage, supportedLanguages } from './types';
+import { defaultLanguage, normalizeLanguage, supportedLanguages } from './types';
 
 export const LANGUAGE_STORAGE_KEY = 'super-kafka-manager:language';
 const LEGACY_LANGUAGE_STORAGE_KEY = 'awalon-kafka-manager:language';
@@ -20,7 +20,7 @@ i18n
   .use(initReactI18next)
   .init({
     resources,
-    fallbackLng: 'en-US',
+    fallbackLng: defaultLanguage,
     supportedLngs: [...supportedLanguages],
     load: 'currentOnly',
     defaultNS: 'common',

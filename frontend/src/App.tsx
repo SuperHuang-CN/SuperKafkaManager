@@ -1,9 +1,9 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { App as AntApp, Button, Layout, Spin, Tabs, Typography } from 'antd';
+import { App as AntApp, Button, Drawer, Form, Input, Layout, Space, Spin, Table, Tabs, Tag, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { LogOut, Settings } from 'lucide-react';
+import { LogOut, Settings, Shield, UserCircle } from 'lucide-react';
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
 import { api } from './api';
 import LoginPage from './components/LoginPage';
@@ -16,7 +16,7 @@ import ConnectView from './components/ConnectView';
 import BrokerView from './components/BrokerView';
 import AclView from './components/AclView';
 import LanguageSwitcher from './i18n/LanguageSwitcher';
-import type { AclBinding, AuthStatus, ClusterProfile } from './types';
+import type { Account, AclBinding, AuthStatus, ClusterProfile } from './types';
 
 type OpenView =
   | { type: 'welcome' }
@@ -46,9 +46,11 @@ function App() {
   const [activeKey, setActiveKey] = useState(viewKey({ type: 'welcome' }));
   const [workspaceWidth, setWorkspaceWidth] = useState(0);
   const [explorerWidth, setExplorerWidth] = useState(readStoredExplorerWidth);
+  const [securityOpen, setSecurityOpen] = useState(false);
   const meQuery = useQuery({ queryKey: ['me'], queryFn: api.me });
 
-  const username = meQuery.data?.username || 'admin';
+  const currentUser = meQuery.data?.user || null;
+  const username = currentUser?.displayName || meQuery.data?.username || 'admin';
   const refreshAuth = async (status: AuthStatus) => {
     queryClient.setQueryData(['me'], status);
     await queryClient.invalidateQueries({ queryKey: ['me'] });
@@ -145,14 +147,19 @@ function App() {
       <Layout.Header className="topbar">
         <div className="brand">
           <span className="brand-mark">S</span>
-          <span>Super Kafka Manager</span>
+          <span>SuperKafkaManager</span>
         </div>
         <div className="topbar-actions">
           <Button icon={<Settings size={16} />} onClick={() => openView({ type: 'config' })}>
             {t('app:config')}
           </Button>
           <LanguageSwitcher />
-          <span className="user-chip">{username}</span>
+          <Button icon={<UserCircle size={16} />} onClick={() => setSecurityOpen(true)}>
+            {username}
+          </Button>
+          <Button icon={<Shield size={16} />} onClick={() => setSecurityOpen(true)}>
+            安全
+          </Button>
           <Button icon={<LogOut size={16} />} onClick={logout} />
         </div>
       </Layout.Header>
@@ -200,6 +207,7 @@ function App() {
           </Panel>
         </PanelGroup>
       </div>
+      {currentUser ? <SecurityCenter open={securityOpen} currentUser={currentUser} onClose={() => setSecurityOpen(false)} /> : null}
     </Layout>
   );
 }
@@ -228,6 +236,155 @@ function clampExplorerWidth(width: number) {
 
 function widthToPanelPercent(width: number, layoutWidth: number) {
   return (clampExplorerWidth(width) / layoutWidth) * 100;
+}
+
+function SecurityCenter({ open, currentUser, onClose }: { open: boolean; currentUser: Account; onClose: () => void }) {
+  const { message } = AntApp.useApp();
+  const queryClient = useQueryClient();
+  const [createForm] = Form.useForm();
+  const [passwordForm] = Form.useForm();
+  const accountsQuery = useQuery({
+    queryKey: ['accounts'],
+    queryFn: api.accounts,
+    enabled: open && currentUser.role === 'SUPER_ADMIN'
+  });
+
+  const reload = async () => {
+    await queryClient.invalidateQueries({ queryKey: ['accounts'] });
+    await queryClient.invalidateQueries({ queryKey: ['me'] });
+  };
+
+  const createAccount = async (values: { username: string; displayName: string; password: string }) => {
+    try {
+      await api.createAccount(values);
+      createForm.resetFields();
+      await reload();
+      message.success('用户已创建');
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : '创建用户失败');
+    }
+  };
+
+  const changePassword = async (values: { currentPassword: string; newPassword: string }) => {
+    try {
+      await api.changePassword(values);
+      passwordForm.resetFields();
+      message.success('密码已更新');
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : '修改密码失败');
+    }
+  };
+
+  const renameAccount = async (account: Account) => {
+    const displayName = window.prompt('显示名', account.displayName);
+    if (!displayName) return;
+    try {
+      await api.updateAccount(account.id, { displayName });
+      await reload();
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : '更新失败');
+    }
+  };
+
+  const resetPassword = async (account: Account) => {
+    const password = window.prompt(`为 ${account.username} 设置新密码`);
+    if (!password) return;
+    try {
+      await api.resetPassword(account.id, { password });
+      message.success('密码已重置');
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : '重置失败');
+    }
+  };
+
+  const toggleAccount = async (account: Account) => {
+    try {
+      if (account.enabled) {
+        await api.disableAccount(account.id);
+      } else {
+        await api.enableAccount(account.id);
+      }
+      await reload();
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : '操作失败');
+    }
+  };
+
+  return (
+    <Drawer
+      title={
+        <div className="security-title">
+          <strong>安全中心</strong>
+          <span>{currentUser.displayName} · {currentUser.role === 'SUPER_ADMIN' ? '超管' : '用户'}</span>
+        </div>
+      }
+      width={760}
+      open={open}
+      onClose={onClose}
+    >
+      <div className="security-grid">
+        <div className="security-card">
+          <Typography.Title level={5}>修改密码</Typography.Title>
+          <Form form={passwordForm} layout="vertical" onFinish={changePassword}>
+            <Form.Item label="当前密码" name="currentPassword" rules={[{ required: true, message: '请输入当前密码' }]}>
+              <Input.Password />
+            </Form.Item>
+            <Form.Item label="新密码" name="newPassword" rules={[{ required: true, message: '请输入新密码' }, { min: 8, message: '密码至少 8 位' }]}>
+              <Input.Password />
+            </Form.Item>
+            <Button htmlType="submit">保存密码</Button>
+          </Form>
+        </div>
+        <div className="security-card">
+          <Typography.Title level={5}>语言偏好</Typography.Title>
+          <Typography.Text type="secondary">通过顶部语言选择器切换。</Typography.Text>
+        </div>
+      </div>
+
+      {currentUser.role === 'SUPER_ADMIN' ? (
+        <div className="security-card account-admin-card">
+          <Typography.Title level={5}>用户管理</Typography.Title>
+          <Form form={createForm} layout="inline" className="account-create-form" onFinish={createAccount}>
+            <Form.Item name="username" rules={[{ required: true, message: '请输入用户名' }]}>
+              <Input placeholder="用户名" />
+            </Form.Item>
+            <Form.Item name="displayName" rules={[{ required: true, message: '请输入显示名' }]}>
+              <Input placeholder="显示名" />
+            </Form.Item>
+            <Form.Item name="password" rules={[{ required: true, message: '请输入初始密码' }, { min: 8, message: '密码至少 8 位' }]}>
+              <Input.Password placeholder="初始密码" />
+            </Form.Item>
+            <Button type="primary" htmlType="submit">新建</Button>
+          </Form>
+          <Table<Account>
+            rowKey="id"
+            size="small"
+            pagination={false}
+            dataSource={accountsQuery.data || []}
+            loading={accountsQuery.isFetching}
+            columns={[
+              { title: '用户名', dataIndex: 'username' },
+              { title: '显示名', dataIndex: 'displayName' },
+              { title: '角色', dataIndex: 'role', render: (role) => <Tag color={role === 'SUPER_ADMIN' ? 'blue' : 'default'}>{role === 'SUPER_ADMIN' ? '超管' : '用户'}</Tag> },
+              { title: '状态', dataIndex: 'enabled', render: (enabled) => <Tag color={enabled ? 'green' : 'red'}>{enabled ? '启用' : '禁用'}</Tag> },
+              {
+                title: '操作',
+                render: (_, account) => (
+                  <Space>
+                    <Button size="small" disabled={account.role === 'SUPER_ADMIN' || account.builtIn} onClick={() => renameAccount(account)}>编辑</Button>
+                    <Button size="small" onClick={() => resetPassword(account)}>重置密码</Button>
+                    <Button size="small" danger disabled={account.role === 'SUPER_ADMIN' || account.builtIn} onClick={() => toggleAccount(account)}>
+                      {account.enabled ? '禁用' : '启用'}
+                    </Button>
+                  </Space>
+                )
+              }
+            ]}
+          />
+        </div>
+      ) : null}
+    </Drawer>
+  );
 }
 
 function renderView(view: OpenView, t: TFunction<'app'>) {

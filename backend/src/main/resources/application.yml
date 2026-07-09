@@ -4,15 +4,26 @@ server:
 spring:
   application:
     name: super-kafka-manager
+  flyway:
+    enabled: false
+  jpa:
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+    properties:
+      hibernate.dialect: org.hibernate.dialect.PostgreSQLDialect
+      hibernate.boot.allow_jdbc_metadata_access: false
+      hibernate:
+        format_sql: false
   web:
     resources:
       add-mappings: true
 
 super:
-  config-path: ${SUPER_CONFIG_PATH:}
-
-awalon:
-  config-path: ${AWALON_CONFIG_PATH:}
+  kafka-manager:
+    system-database:
+      config-path: ${SUPER_KAFKA_MANAGER_STORAGE_CONFIG:${STORAGE_CONFIG_PATH:/data/super-kafka-manager/config/system-storage.json}}
+      local-path: ${SUPER_KAFKA_MANAGER_DATABASE_LOCAL_PATH:/data/super-kafka-manager/system/super-kafka-manager}
 
 logging:
   level:

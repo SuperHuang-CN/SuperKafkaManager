@@ -1,4 +1,22 @@
 services:
+  super-kafka-manager:
+    build:
+      context: .
+      args:
+        VITE_PUBLIC_BASE: /kafka-manager/
+    image: super-kafka-manager:0.1.0
+    ports:
+      - "4040:4040"
+    environment:
+      SERVER_PORT: 4040
+      SUPER_KAFKA_MANAGER_STORAGE_CONFIG: /data/super-kafka-manager/config/system-storage.json
+      SUPER_KAFKA_MANAGER_DATABASE_LOCAL_PATH: /data/super-kafka-manager/system/super-kafka-manager
+    volumes:
+      - super-kafka-manager-data:/data/super-kafka-manager
+    depends_on:
+      - kafka
+    restart: unless-stopped
+
   kafka:
     image: apache/kafka:3.8.0
     container_name: super-local-kafka
@@ -16,3 +34,5 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
 
+volumes:
+  super-kafka-manager-data:

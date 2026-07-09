@@ -32,7 +32,7 @@ public class SecurityConfig {
                 .logout(logout -> logout.disable())
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/health").permitAll()
-                        .requestMatchers("/api/auth/login", "/api/auth/logout", "/api/auth/me", "/api/auth/setup-status", "/api/auth/setup").permitAll()
+                        .requestMatchers("/api/setup/status", "/api/setup/storage/options", "/api/setup/storage/test", "/api/setup/initialize", "/api/setup/super-admin", "/api/auth/login", "/api/auth/logout").permitAll()
                         .requestMatchers(HttpMethod.GET, "/", "/index.html", "/assets/**", "/favicon.ico").permitAll()
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().permitAll())

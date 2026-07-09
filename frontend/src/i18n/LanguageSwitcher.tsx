@@ -18,6 +18,7 @@ function LanguageSwitcher() {
       options={languageOptions}
       popupMatchSelectWidth={false}
       size="small"
+      style={{ width: 120 }}
       value={language}
       onChange={(nextLanguage) => {
         void i18n.changeLanguage(nextLanguage);

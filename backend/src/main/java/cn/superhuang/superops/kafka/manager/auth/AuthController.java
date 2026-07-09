@@ -1,14 +1,18 @@
 package cn.superhuang.superops.kafka.manager.auth;
 
-import cn.superhuang.superops.kafka.manager.auth.dto.AuthStatusResponse;
-import cn.superhuang.superops.kafka.manager.auth.dto.LoginRequest;
-import cn.superhuang.superops.kafka.manager.auth.dto.SetupRequest;
-import cn.superhuang.superops.kafka.manager.config.ConfigStore;
+import cn.superhuang.superops.kafka.manager.auth.AccountDtos.AccountResponse;
+import cn.superhuang.superops.kafka.manager.auth.AccountDtos.ChangePasswordRequest;
+import cn.superhuang.superops.kafka.manager.auth.AccountDtos.LoginRequest;
+import cn.superhuang.superops.kafka.manager.auth.AccountDtos.SetupStatusResponse;
+import cn.superhuang.superops.kafka.manager.auth.AccountDtos.SetupSuperAdminRequest;
+import cn.superhuang.superops.kafka.manager.auth.AccountDtos.UpdatePreferencesRequest;
+import cn.superhuang.superops.kafka.manager.config.model.AppUserConfig;
 import cn.superhuang.superops.kafka.manager.security.CookieAuthFilter;
 import cn.superhuang.superops.kafka.manager.security.JwtService;
-import cn.superhuang.superops.kafka.manager.security.PasswordService;
+import cn.superhuang.superops.kafka.manager.system.SystemDatabaseService;
+import cn.superhuang.superops.kafka.manager.system.SystemDatabaseService.SystemDatabaseSetupRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.validation.Valid;
+import java.io.IOException;
 import java.time.Duration;
 import java.util.Map;
 import org.springframework.http.HttpHeaders;
@@ -17,64 +21,106 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/auth")
 public class AuthController {
-    private final ConfigStore configStore;
-    private final PasswordService passwordService;
+    private final AccountService accountService;
     private final JwtService jwtService;
+    private final SystemDatabaseService systemDatabaseService;
 
-    public AuthController(ConfigStore configStore, PasswordService passwordService, JwtService jwtService) {
-        this.configStore = configStore;
-        this.passwordService = passwordService;
+    public AuthController(AccountService accountService, JwtService jwtService, SystemDatabaseService systemDatabaseService) {
+        this.accountService = accountService;
         this.jwtService = jwtService;
+        this.systemDatabaseService = systemDatabaseService;
     }
 
-    @GetMapping("/setup-status")
-    public Map<String, Boolean> setupStatus() {
-        return Map.of("setupRequired", setupRequired());
+    @GetMapping("/api/setup/status")
+    public Map<String, Object> setupStatus() {
+        return systemDatabaseService.status(systemDatabaseService.configured() && accountService.initialized());
     }
 
-    @PostMapping("/setup")
-    public AuthStatusResponse setup(@Valid @RequestBody SetupRequest request, HttpServletResponse response) {
-        if (!setupRequired()) {
-            throw new IllegalStateException("Administrator account has already been initialized");
+    @GetMapping("/api/setup/storage/options")
+    public Map<String, Object> setupStorageOptions() {
+        return systemDatabaseService.options();
+    }
+
+    @PostMapping("/api/setup/storage/test")
+    public Map<String, Object> testStorage(@RequestBody SystemDatabaseSetupRequest request) {
+        return systemDatabaseService.testSetup(request);
+    }
+
+    @PostMapping("/api/setup/initialize")
+    public AccountResponse initialize(@RequestBody SetupInitializeRequest request, HttpServletResponse response) throws IOException {
+        if (!systemDatabaseService.configured()) {
+            if (request.storage() == null) {
+                throw new IllegalStateException("请先配置系统存储数据库");
+            }
+            systemDatabaseService.configure(request.storage());
         }
-        configStore.update(config -> {
-            config.getAdmin().setUsername(request.username());
-            config.getAdmin().setPasswordHash(passwordService.hash(request.password()));
-            return config;
-        });
-        setSessionCookie(response, request.username());
-        return new AuthStatusResponse(true, false, request.username());
+        AppUserConfig user = accountService.setupSuperAdmin(request.admin() == null ? new SetupSuperAdminRequest(null, null, null) : request.admin());
+        setSessionCookie(response, user.getId());
+        return AccountResponse.from(user);
     }
 
-    @PostMapping("/login")
-    public AuthStatusResponse login(@Valid @RequestBody LoginRequest request, HttpServletResponse response) {
-        var admin = configStore.getConfig().getAdmin();
-        if (setupRequired()) {
-            throw new IllegalStateException("Administrator account is not initialized");
+    @PostMapping("/api/setup/super-admin")
+    public AccountResponse setupSuperAdmin(@RequestBody SetupSuperAdminRequest request, HttpServletResponse response) {
+        if (!systemDatabaseService.configured()) {
+            throw new IllegalStateException("请先配置系统存储数据库");
         }
-        if (!admin.getUsername().equals(request.username())
-                || !passwordService.matches(request.password(), admin.getPasswordHash())) {
-            throw new IllegalArgumentException("Invalid username or password");
-        }
-        setSessionCookie(response, admin.getUsername());
-        return new AuthStatusResponse(true, false, admin.getUsername());
+        AppUserConfig user = accountService.setupSuperAdmin(request);
+        setSessionCookie(response, user.getId());
+        return AccountResponse.from(user);
     }
 
-    @PostMapping("/logout")
+    @PostMapping("/api/auth/login")
+    public AccountResponse login(@RequestBody LoginRequest request, HttpServletResponse response) {
+        AppUserConfig user = accountService.login(request);
+        setSessionCookie(response, user.getId());
+        return AccountResponse.from(user);
+    }
+
+    @PostMapping("/api/auth/logout")
     public Map<String, Boolean> logout(HttpServletResponse response) {
-        clearSessionCookie(response, CookieAuthFilter.COOKIE_NAME);
-        clearSessionCookie(response, CookieAuthFilter.LEGACY_COOKIE_NAME);
+        clearSessionCookie(response);
         return Map.of("ok", true);
     }
 
-    private void clearSessionCookie(HttpServletResponse response, String cookieName) {
-        ResponseCookie cookie = ResponseCookie.from(cookieName, "")
+    @GetMapping("/api/auth/me")
+    public AccountResponse me(Authentication authentication) {
+        return AccountResponse.from(requireAuthenticatedUser(authentication));
+    }
+
+    @PostMapping("/api/auth/change-password")
+    public Map<String, Boolean> changePassword(@RequestBody ChangePasswordRequest request, Authentication authentication) {
+        accountService.changePassword(request, requireAuthenticatedUser(authentication));
+        return Map.of("ok", true);
+    }
+
+    @PostMapping("/api/auth/preferences")
+    public AccountResponse updatePreferences(@RequestBody UpdatePreferencesRequest request, Authentication authentication) {
+        return AccountResponse.from(accountService.updatePreferences(request, requireAuthenticatedUser(authentication)));
+    }
+
+    private AppUserConfig requireAuthenticatedUser(Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated() || !(authentication.getPrincipal() instanceof AppUserConfig user)) {
+            throw new org.springframework.security.authentication.AuthenticationCredentialsNotFoundException("请先登录");
+        }
+        return user;
+    }
+
+    private void setSessionCookie(HttpServletResponse response, String userId) {
+        ResponseCookie cookie = ResponseCookie.from(CookieAuthFilter.COOKIE_NAME, jwtService.issue(userId))
+                .httpOnly(true)
+                .sameSite("Strict")
+                .path("/")
+                .maxAge(Duration.ofMinutes(60 * 24 * 7))
+                .build();
+        response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
+    }
+
+    private void clearSessionCookie(HttpServletResponse response) {
+        ResponseCookie cookie = ResponseCookie.from(CookieAuthFilter.COOKIE_NAME, "")
                 .httpOnly(true)
                 .sameSite("Strict")
                 .path("/")
@@ -83,29 +129,5 @@ public class AuthController {
         response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
     }
 
-    @GetMapping("/me")
-    public AuthStatusResponse me(Authentication authentication) {
-        if (setupRequired()) {
-            return new AuthStatusResponse(false, true, null);
-        }
-        if (authentication == null || !authentication.isAuthenticated()) {
-            return new AuthStatusResponse(false, false, null);
-        }
-        return new AuthStatusResponse(true, false, authentication.getName());
-    }
-
-    private boolean setupRequired() {
-        return configStore.getConfig().getAdmin().getPasswordHash().isBlank();
-    }
-
-    private void setSessionCookie(HttpServletResponse response, String username) {
-        long expireMinutes = configStore.getConfig().getSecurity().getSessionExpireMinutes();
-        ResponseCookie cookie = ResponseCookie.from(CookieAuthFilter.COOKIE_NAME, jwtService.issue(username))
-                .httpOnly(true)
-                .sameSite("Strict")
-                .path("/")
-                .maxAge(Duration.ofMinutes(expireMinutes))
-                .build();
-        response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
-    }
+    public record SetupInitializeRequest(SystemDatabaseSetupRequest storage, SetupSuperAdminRequest admin) {}
 }

@@ -1,6 +1,8 @@
-export const supportedLanguages = ['en-US', 'zh-CN'] as const;
+export const supportedLanguages = ['zh-CN', 'en-US'] as const;
 
 export type SupportedLanguage = (typeof supportedLanguages)[number];
+
+export const defaultLanguage: SupportedLanguage = 'zh-CN';
 
 export type LocaleShape<T> = {
   [K in keyof T]: T[K] extends string ? string : LocaleShape<T[K]>;
@@ -14,5 +16,8 @@ export function normalizeLanguage(language: string | undefined): SupportedLangua
   if (language?.toLowerCase().startsWith('zh')) {
     return 'zh-CN';
   }
-  return isSupportedLanguage(language) ? language : 'en-US';
+  if (language?.toLowerCase().startsWith('en')) {
+    return 'en-US';
+  }
+  return isSupportedLanguage(language) ? language : defaultLanguage;
 }

@@ -7,6 +7,7 @@ import java.util.Map;
 
 public class AppConfig {
     private AdminConfig admin = new AdminConfig();
+    private List<AppUserConfig> users = new ArrayList<>();
     private SecuritySettings security = new SecuritySettings();
     private List<ConnectionGroup> connectionGroups = new ArrayList<>();
     private List<ClusterProfile> clusters = new ArrayList<>();
@@ -21,6 +22,14 @@ public class AppConfig {
 
     public void setAdmin(AdminConfig admin) {
         this.admin = admin == null ? new AdminConfig() : admin;
+    }
+
+    public List<AppUserConfig> getUsers() {
+        return users;
+    }
+
+    public void setUsers(List<AppUserConfig> users) {
+        this.users = users == null ? new ArrayList<>() : users;
     }
 
     public SecuritySettings getSecurity() {

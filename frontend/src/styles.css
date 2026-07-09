@@ -1,3 +1,35 @@
+:root {
+  --so-bg: #f4f6f8;
+  --so-surface: #ffffff;
+  --so-surface-muted: #f8fafc;
+  --so-surface-subtle: #fbfcfd;
+  --so-surface-hover: #eef4ff;
+  --so-border: #d9dee8;
+  --so-border-strong: #cbd5e1;
+  --so-primary: #2563eb;
+  --so-primary-hover: #1d4ed8;
+  --so-primary-soft: #eff6ff;
+  --so-text: #1f2933;
+  --so-text-strong: #0f172a;
+  --so-muted: #526173;
+  --so-muted-soft: #64748b;
+  --so-danger: #b42318;
+  --so-danger-soft: #fff5f5;
+  --so-success: #16803c;
+  --so-success-soft: #eaf7ee;
+  --so-warning: #92400e;
+  --so-warning-soft: #fff7ed;
+  --so-radius-xs: 3px;
+  --so-radius-sm: 4px;
+  --so-radius-md: 6px;
+  --so-radius-lg: 8px;
+  --so-topbar-height: 48px;
+  --so-font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --so-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --so-shadow-md: 0 12px 28px rgba(15, 23, 42, 0.14);
+  --topbar-height: var(--so-topbar-height);
+}
+
 * {
   box-sizing: border-box;
 }
@@ -10,12 +42,10 @@ body,
 }
 
 body {
-  background: #f4f6f8;
+  background: var(--so-bg);
+  color: var(--so-text);
+  font-family: var(--so-font-sans);
   font-size: 12px;
-}
-
-:root {
-  --topbar-height: 42px;
 }
 
 .full-center,
@@ -24,12 +54,12 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #eef2f7;
+  background: var(--so-bg);
 }
 
 .login-card {
   width: min(420px, calc(100vw - 32px));
-  border-radius: 8px;
+  border-radius: var(--so-radius-lg);
 }
 
 .login-language {
@@ -51,10 +81,10 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: #2563eb;
+  background: var(--so-primary);
   color: white;
   font-weight: 800;
-  border-radius: 4px;
+  border-radius: var(--so-radius-sm);
   font-size: 13px;
 }
 
@@ -70,18 +100,20 @@ body {
 
 .topbar {
   height: var(--topbar-height);
-  padding: 0 10px;
+  padding: 0 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  border-bottom: 1px solid var(--so-border);
+  background: var(--so-surface);
 }
 
 .brand {
-  color: white;
+  color: var(--so-text-strong);
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-weight: 700;
+  font-weight: 800;
   font-size: 13px;
 }
 
@@ -96,15 +128,50 @@ body {
 }
 
 .user-chip {
-  color: #d1d5db;
+  color: var(--so-muted);
   font-size: 12px;
+}
+
+.security-title {
+  display: grid;
+  gap: 2px;
+}
+
+.security-title span {
+  color: var(--so-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.security-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 0.7fr);
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.security-card {
+  border: 1px solid var(--so-border);
+  border-radius: var(--so-radius-md);
+  background: var(--so-surface-subtle);
+  padding: 12px;
+}
+
+.account-admin-card {
+  display: grid;
+  gap: 12px;
+}
+
+.account-create-form {
+  gap: 8px;
+  margin-bottom: 4px;
 }
 
 .workspace-layout {
   height: calc(100vh - var(--topbar-height));
   min-height: 0;
   overflow: hidden;
-  background: #f4f6f8;
+  background: var(--so-bg);
 }
 
 .workspace-panel-group {
@@ -119,7 +186,7 @@ body {
 }
 
 .sidebar {
-  background: #fff;
+  background: var(--so-surface);
   height: calc(100vh - var(--topbar-height));
   overflow: hidden;
 }
@@ -129,7 +196,7 @@ body {
   width: 6px;
   flex: 0 0 6px;
   cursor: col-resize;
-  background: #f4f6f8;
+  background: var(--so-bg);
   outline: none;
 }
 
@@ -140,7 +207,7 @@ body {
   bottom: 0;
   left: 2px;
   width: 1px;
-  background: #d8dee7;
+  background: var(--so-border);
   transition: background 120ms ease, width 120ms ease;
 }
 
@@ -149,7 +216,7 @@ body {
 .explorer-resize-handle[data-resize-handle-active]::before {
   left: 1px;
   width: 3px;
-  background: #2563eb;
+  background: var(--so-primary);
 }
 
 .explorer {
@@ -665,6 +732,34 @@ body {
 
 .ant-form-item .ant-form-item-label {
   padding-bottom: 2px;
+}
+
+.superops-login-shell .ant-card .ant-card-body {
+  padding: 14px;
+}
+
+.superops-login-shell .ant-input,
+.superops-login-shell .ant-input-affix-wrapper,
+.superops-login-shell .ant-input-number,
+.superops-login-shell .ant-select,
+.superops-login-shell .ant-picker,
+.superops-login-shell .ant-typography,
+.superops-login-shell .ant-form,
+.superops-login-shell .ant-btn {
+  font-size: 10px;
+}
+
+.superops-login-shell .ant-form-item {
+  margin-bottom: 16px;
+}
+
+.superops-login-shell .ant-form-item .ant-form-item-label {
+  padding-bottom: 6px;
+}
+
+.superops-login-shell h3.ant-typography {
+  font-size: 18px;
+  line-height: 26px;
 }
 
 .ant-tabs .ant-tabs-tab {

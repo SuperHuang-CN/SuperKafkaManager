@@ -1,5 +1,6 @@
 import type {
   AclBinding,
+  Account,
   AuthStatus,
   Broker,
   BrokerConfig,
@@ -22,10 +23,17 @@ import type {
   TopicPreference,
   TopicSummary
 } from './types';
+import type { SetupStatus } from './types';
 
 type RequestOptions = RequestInit & {
   json?: unknown;
 };
+
+const appBase = import.meta.env.BASE_URL.replace(/\/$/, '');
+
+export function withAppBase(path: string) {
+  return `${appBase}${path.startsWith('/') ? path : `/${path}`}`;
+}
 
 function configPayload(config: PublicAppConfig) {
   return {
@@ -45,7 +53,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   if (options.json !== undefined) {
     headers.set('content-type', 'application/json');
   }
-  const response = await fetch(path, {
+  const response = await fetch(withAppBase(path), {
     ...options,
     credentials: 'include',
     headers,
@@ -68,13 +76,47 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 }
 
 export const api = {
-  me: () => apiRequest<AuthStatus>('/api/auth/me'),
-  setupStatus: () => apiRequest<{ setupRequired: boolean }>('/api/auth/setup-status'),
-  setup: (payload: { username: string; password: string }) =>
-    apiRequest<AuthStatus>('/api/auth/setup', { method: 'POST', json: payload }),
-  login: (payload: { username: string; password: string }) =>
-    apiRequest<AuthStatus>('/api/auth/login', { method: 'POST', json: payload }),
+  me: async (): Promise<AuthStatus> => {
+    const status = await apiRequest<SetupStatus>('/api/setup/status');
+    if (!status.initialized) {
+      return { authenticated: false, setupRequired: true, username: null, user: null, setupStatus: status };
+    }
+    try {
+      const user = await apiRequest<Account>('/api/auth/me');
+      return { authenticated: true, setupRequired: false, username: user.username, user };
+    } catch {
+      return { authenticated: false, setupRequired: false, username: null, user: null };
+    }
+  },
+  setupStatus: async () => {
+    const status = await apiRequest<SetupStatus>('/api/setup/status');
+    return { setupRequired: !status.initialized };
+  },
+  setup: async (payload: { storage?: unknown; admin: { username: string; displayName: string; password: string } }): Promise<AuthStatus> => {
+    const user = await apiRequest<Account>('/api/setup/initialize', { method: 'POST', json: payload });
+    return { authenticated: true, setupRequired: false, username: user.username, user };
+  },
+  testSetupStorage: (payload: unknown) => apiRequest<{ success: boolean; message: string }>('/api/setup/storage/test', { method: 'POST', json: payload }),
+  login: async (payload: { username: string; password: string }): Promise<AuthStatus> => {
+    const user = await apiRequest<Account>('/api/auth/login', { method: 'POST', json: payload });
+    return { authenticated: true, setupRequired: false, username: user.username, user };
+  },
   logout: () => apiRequest<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
+  changePassword: (payload: { currentPassword: string; newPassword: string }) =>
+    apiRequest<{ ok: boolean }>('/api/auth/change-password', { method: 'POST', json: payload }),
+  updatePreferences: (payload: { locale: string }) =>
+    apiRequest<Account>('/api/auth/preferences', { method: 'POST', json: payload }),
+  accounts: () => apiRequest<Account[]>('/api/accounts'),
+  createAccount: (payload: { username: string; displayName: string; password: string }) =>
+    apiRequest<Account>('/api/accounts', { method: 'POST', json: payload }),
+  updateAccount: (id: string, payload: { displayName: string }) =>
+    apiRequest<Account>(`/api/accounts/${encodeURIComponent(id)}/actions/update-profile`, { method: 'POST', json: payload }),
+  enableAccount: (id: string) =>
+    apiRequest<{ ok: boolean }>(`/api/accounts/${encodeURIComponent(id)}/actions/enable`, { method: 'POST' }),
+  disableAccount: (id: string) =>
+    apiRequest<{ ok: boolean }>(`/api/accounts/${encodeURIComponent(id)}/actions/disable`, { method: 'POST' }),
+  resetPassword: (id: string, payload: { password: string }) =>
+    apiRequest<{ ok: boolean }>(`/api/accounts/${encodeURIComponent(id)}/actions/reset-password`, { method: 'POST', json: payload }),
   getConfig: () => apiRequest<PublicAppConfig>('/api/config'),
   exportConfig: (scope = 'ALL') => apiRequest<PublicAppConfig>(`/api/config/export?scope=${encodeURIComponent(scope)}`),
   importConfig: (config: PublicAppConfig) =>
@@ -168,7 +210,7 @@ export const api = {
       `/api/clusters/${encodeURIComponent(clusterId)}/topics/${encodeURIComponent(topic)}/messages?${params.toString()}`
     ),
   exportMessagesUrl: (clusterId: string, topic: string, params: URLSearchParams) =>
-    `/api/clusters/${encodeURIComponent(clusterId)}/topics/${encodeURIComponent(topic)}/export?${params.toString()}`,
+    withAppBase(`/api/clusters/${encodeURIComponent(clusterId)}/topics/${encodeURIComponent(topic)}/export?${params.toString()}`),
   startMessageSearch: (
     clusterId: string,
     topic: string,

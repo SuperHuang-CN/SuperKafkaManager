@@ -1,11 +1,11 @@
 # Super Kafka Manager
 
-Super Kafka Manager is a self-hosted Web UI for browsing and managing Kafka clusters. It is designed as a single-admin internal tool with file-based persistence.
+Super Kafka Manager is a self-hosted Web UI for browsing and managing Kafka clusters. It uses a Spring Data JPA system database for accounts, connection profiles, preferences, and audit records.
 
 ## Current scope
 
-- Single administrator login
-- YAML configuration file persistence
+- Administrator setup and account management
+- Spring Data JPA system database persistence with Flyway migrations
 - Kafka cluster connection test
 - Broker metadata and broker config browsing
 - Topic, partition, and topic config browsing
@@ -26,9 +26,9 @@ Super Kafka Manager is a self-hosted Web UI for browsing and managing Kafka clus
 - SSL/SASL/SCRAM/GSSAPI/OAuth/MSK IAM connection templates
 - Schema Registry and Kafka Connect basic auth, bearer token, SSL, and OAuth header templates
 - Configuration JSON export/import with connection-only export, merge/replace mode, and conflict preview
-- Sensitive field masking in the UI while preserving encrypted YAML persistence
+- Sensitive field masking in the UI while preserving encrypted database persistence
 - Connection test diagnostics with sanitized properties and setup hints
-- JSONL audit log for write operations
+- Database-backed audit log for write operations
 
 ## Requirements
 
@@ -54,24 +54,52 @@ npm install
 npm run dev
 ```
 
-The frontend dev server proxies `/api` calls to `http://localhost:4040`.
+The frontend dev server runs at `http://localhost:4041/` and proxies `/api` calls to `http://localhost:4040`.
 
 ## Configuration
 
-By default the backend stores configuration at:
+By default the backend uses a local H2 file system database:
 
 ```text
-~/.super-kafka-manager/config.yaml
+/data/super-kafka-manager/system/super-kafka-manager
 ```
 
-You can override it:
+The runtime system database config is stored at:
+
+```text
+/data/super-kafka-manager/config/system-storage.json
+```
+
+You can override those paths with environment variables:
 
 ```bash
-java -jar backend/target/super-kafka-manager-backend-0.1.0.jar \
-  --super.config-path=/data/config.yaml
+SUPER_KAFKA_MANAGER_STORAGE_CONFIG=/data/super-kafka-manager/config/system-storage.json
+SUPER_KAFKA_MANAGER_DATABASE_LOCAL_PATH=/data/super-kafka-manager/system/super-kafka-manager
 ```
 
-Legacy `--awalon.config-path` and `AWALON_CONFIG_PATH` values are still accepted for existing deployments. If the old default `~/.awalon-kafka-manager/config.yaml` exists and the new default file does not, Super Kafka Manager copies it to `~/.super-kafka-manager/config.yaml` on first launch.
+To use PostgreSQL as the system database from environment variables:
+
+```bash
+SUPER_KAFKA_MANAGER_DATABASE_PROVIDER=POSTGRESQL
+SUPER_KAFKA_MANAGER_DATABASE_URL=jdbc:postgresql://localhost:5432/super_kafka_manager
+SUPER_KAFKA_MANAGER_DATABASE_USERNAME=postgres
+SUPER_KAFKA_MANAGER_DATABASE_PASSWORD=change-me
+```
+
+Or write `system-storage.json` with an explicit provider, mode, URL, username, and password.
+
+```json
+{
+  "version": 1,
+  "mode": "REMOTE",
+  "provider": "POSTGRESQL",
+  "url": "jdbc:postgresql://localhost:5432/super_kafka_manager",
+  "username": "postgres",
+  "password": "change-me"
+}
+```
+
+Legacy `SUPER_CONFIG_PATH` and YAML configuration files are deprecated and are not imported by the JPA-backed store.
 
 On first launch, open the UI and initialize the administrator password.
 
